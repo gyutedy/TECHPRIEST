@@ -124,6 +124,8 @@ class RemoteOps(unittest.TestCase):
             "https://github.com/",
             '"/project"',
             '"/session"',
+            "urllib.parse.urlparse",
+            '"--branch"',
         ):
             self.assertIn(needle, content)
 

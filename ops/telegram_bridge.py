@@ -114,20 +114,32 @@ def select_project(path):
 
 
 def clone_github(url):
-    match = re.match(r"^https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url.strip())
-    if not match:
+    parsed = urllib.parse.urlparse(url.strip())
+    parts = [part for part in parsed.path.split("/") if part]
+    if (
+        parsed.scheme not in ("http", "https")
+        or parsed.netloc.lower() != "github.com"
+        or len(parts) < 2
+        or not re.match(r"^[\w.-]+$", parts[0])
+        or not re.match(r"^[\w.-]+$", parts[1])
+    ):
         send_text("URL GitHub invalide. Exemple : https://github.com/user/repo")
         return
-    name = match.group(2)
-    target = os.path.join(PROJECTS_DIR, name)
+    owner = parts[0]
+    repo = parts[1][:-4] if parts[1].endswith(".git") else parts[1]
+    branch = parts[3] if len(parts) >= 4 and parts[2] == "tree" else None
+    target = os.path.join(PROJECTS_DIR, repo)
     os.makedirs(PROJECTS_DIR, exist_ok=True)
-    send_text("Clonage de " + url + " ...")
-    result = subprocess.run(
-        ["git", "clone", "--depth", "1", url.rstrip("/"), target],
-        capture_output=True,
-        text=True,
-        timeout=180,
-    )
+    send_text("Clonage de " + owner + "/" + repo + ("@" + branch if branch else "") + " ...")
+    command = ["git", "clone", "--depth", "1"]
+    if branch:
+        command += ["--branch", branch]
+    command += ["https://github.com/" + owner + "/" + repo + ".git", target]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        send_text("Clone trop long, abandonné.")
+        return
     if result.returncode != 0:
         send_text("Échec du clone : " + result.stderr[-500:])
         return
