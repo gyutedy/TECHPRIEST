@@ -188,6 +188,7 @@ def chat(prompt):
 
 
 def handle_callback(data, callback_id):
+    print("[bridge] callback " + data[:80], flush=True)
     telegram("answerCallbackQuery", payload={"callback_query_id": callback_id})
     if data.startswith("menu:"):
         choice = data.split(":", 1)[1]
@@ -221,6 +222,7 @@ def handle_callback(data, callback_id):
 
 def handle_message(message):
     text = message.get("text") or ""
+    print("[bridge] message " + text[:80], flush=True)
     mode = state["mode"]
     if mode == "github":
         state["mode"] = "chat"
