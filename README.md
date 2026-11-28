@@ -92,6 +92,22 @@ python ops/launcher.py [url-du-projet]
 
 `ops/launcher.py` lit `env_techpriest` et lance la session avec `modal run --detach`. Sans argument, il ouvre `https://github.com/gyutedy/TECHPRIEST`. Pour relancer après l'expiration d'1 h ou un arrêt, retiens simplement cette commande depuis le PC.
 
+### Auto-reprise sans PC (Cloudflare + Modal)
+
+Le chien de garde tourne dans un Cloudflare Worker (cron toutes les 5 min) et appelle un endpoint web Modal déployé qui vérifie si `techpriest-ops` a encore un conteneur actif. Sinon, il relance une session détachée. Aucun PC n'est nécessaire après le déploiement.
+
+Déploiement unique depuis le PC :
+
+```
+python ops/deploy_watchdog.py
+cd cloudflare
+wrangler secret put WATCHDOG_URL
+wrangler secret put WATCHDOG_TOKEN
+wrangler deploy
+```
+
+`deploy_watchdog.py` affiche l'URL du endpoint et génère `.watchdog_token` (gitignore) : sa valeur est à coller dans `WATCHDOG_TOKEN`. Le jeton Modal reste dans `env_techpriest`, jamais dans le dépôt. Le Worker redémarre la session en moins de 5 minutes après un arrêt.
+
 La sandbox construit l'image (binaire OpenCode, Node 22, `gh`, CLI `modal`), clone le dépôt, lance `opencode serve --port 4096` (mode V1 : le binaire installé n'expose pas le mode service V2), puis démarre `ops/telegram_bridge.py`. Ce pont maison affiche au `/start` un menu avec trois choix : **Rechercher un projet** (liste et filtre via `GET /project`), **Lien GitHub** (colle une URL, le dépôt est cloné puis ouvert) et **Projet courant**. Ensuite, chaque message est envoyé à l'agent `techpriest` via `POST /session/:id/message` et la réponse revient dans Telegram. Les demandes d'approbation sont présentées par boutons Approuver / Refuser. Aucun port entrant : polling Telegram sortant uniquement. La whitelist Telegram refuse tout utilisateur non autorisé.
 
 `--detach` est indispensable : sans lui, la mort du client local (PC éteint ou réseau coupé) arrête l'app Modal. Avec lui, la sandbox et le bot continuent dans le cloud. Vérifié : après extermination des processus locaux, l'app reste avec 1 conteneur actif et le bot continue de répondre.

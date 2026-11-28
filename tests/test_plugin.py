@@ -45,6 +45,10 @@ class Structure(unittest.TestCase):
             INSTALL_SH,
             ROOT / "ops" / "telegram_bridge.py",
             ROOT / "ops" / "launcher.py",
+            ROOT / "ops" / "modal_watchdog.py",
+            ROOT / "ops" / "deploy_watchdog.py",
+            ROOT / "cloudflare" / "techpriest-watchdog.js",
+            ROOT / "cloudflare" / "wrangler.toml",
             TEMPLATE,
             ROOT / "RITES_PERTURABO.md",
             ROOT / "README.md",
@@ -146,6 +150,17 @@ class RemoteOps(unittest.TestCase):
             "clone_worker",
         ):
             self.assertIn(needle, content)
+
+    def test_cloudflare_watchdog(self):
+        worker = text(ROOT / "cloudflare" / "techpriest-watchdog.js")
+        config = text(ROOT / "cloudflare" / "wrangler.toml")
+        watchdog = text(ROOT / "ops" / "modal_watchdog.py")
+        self.assertIn("async scheduled", worker)
+        self.assertIn("WATCHDOG_TOKEN", worker)
+        self.assertIn('crons = ["*/5 * * * *"]', config)
+        self.assertIn("modal.fastapi_endpoint", watchdog)
+        self.assertIn('"modal", "app", "list", "--json"', watchdog)
+        self.assertIn('"--detach"', watchdog)
 
     def test_installers(self):
         self.assertIn("RITES.md", text(INSTALL_PS))

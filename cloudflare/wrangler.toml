@@ -1,0 +1,6 @@
+name = "techpriest-watchdog"
+main = "techpriest-watchdog.js"
+compatibility_date = "2026-11-28"
+
+[triggers]
+crons = ["*/5 * * * *"]
