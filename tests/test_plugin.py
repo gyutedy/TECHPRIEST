@@ -139,6 +139,10 @@ class RemoteOps(unittest.TestCase):
             '"providerID"',
             '"x-opencode-directory"',
             '"directory"',
+            "threading.Thread",
+            "timeout=1800",
+            '"/status"',
+            "clone_worker",
         ):
             self.assertIn(needle, content)
 

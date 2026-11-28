@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -16,7 +17,14 @@ PROJECTS_DIR = "/work/projects"
 MODEL = "opencode/hy4-flash-free"
 AGENT = "techpriest"
 
-state = {"mode": "menu", "session": None, "projects": [], "offset": 0, "busy": False}
+state = {
+    "mode": "menu",
+    "session": None,
+    "projects": [],
+    "offset": 0,
+    "busy": False,
+    "last_answer": "",
+}
 
 
 def telegram(method, params=None, payload=None, timeout=35):
@@ -198,12 +206,11 @@ def ask_permission(session_id, parts):
         send_text("Approbation demandée : " + str(part.get("name") or part.get("title") or "action sensible"), markup)
 
 
-def chat(prompt):
-    if not state["session"]:
-        create_session(REPO_DIR)
-    session_id = state["session"]
-    send_text("Le Tech-Prêtre travaille ...")
+def chat_worker(prompt):
     try:
+        if not state["session"]:
+            create_session(REPO_DIR)
+        session_id = state["session"]
         result = opencode(
             "POST",
             "/session/" + session_id + "/message",
@@ -212,15 +219,41 @@ def chat(prompt):
                 "model": {"providerID": "opencode", "modelID": "hy4-flash-free"},
                 "parts": [{"type": "text", "text": prompt}],
             },
-            timeout=300,
+            timeout=1800,
         )
         parts = (result or {}).get("parts") or []
         answer = extract_text(parts)
         ask_permission(session_id, parts)
-        send_text(answer or "Action lancée, sans texte de retour.")
+        state["last_answer"] = answer or "Action lancée, sans texte de retour."
+        send_text(state["last_answer"])
     except Exception as exc:
         print("[bridge] opencode error " + str(exc)[:300], flush=True)
-        send_text("Erreur OpenCode : " + str(exc))
+        send_text("Erreur OpenCode : " + str(exc)[:500])
+    finally:
+        state["busy"] = False
+
+
+def chat(prompt):
+    if state["busy"]:
+        send_text("Une tâche est déjà en cours. Tape /status pour suivre.")
+        return
+    state["busy"] = True
+    send_text("Le Tech-Prêtre travaille ...")
+    threading.Thread(target=chat_worker, args=(prompt,), daemon=True).start()
+
+
+def status():
+    message = "Tâche en cours : " + ("oui" if state["busy"] else "non")
+    if state["last_answer"]:
+        message += "\nDernière réponse : " + state["last_answer"][:400]
+    send_text(message)
+
+
+def clone_worker(url):
+    try:
+        clone_github(url)
+    finally:
+        state["busy"] = False
 
 
 def handle_callback(data, callback_id):
@@ -259,6 +292,20 @@ def handle_callback(data, callback_id):
 def handle_message(message):
     text = message.get("text") or ""
     print("[bridge] message " + text[:80], flush=True)
+    lowered = text.strip().lower()
+    if lowered in ("/status", "status", "tu en es où", "tu en es ou", "où en es tu", "ou en es tu", "ça avance", "ca avance"):
+        status()
+        return
+    link = re.search(r"https://github\.com/[^\s]+", text)
+    if link:
+        state["mode"] = "chat"
+        url = link.group(0).rstrip(".,;:)")
+        if state["busy"]:
+            send_text("Une tâche est déjà en cours. Je clonerai ce lien après.")
+            return
+        state["busy"] = True
+        threading.Thread(target=clone_worker, args=(url,), daemon=True).start()
+        return
     mode = state["mode"]
     if mode == "github":
         state["mode"] = "chat"
