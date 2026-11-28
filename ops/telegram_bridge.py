@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 import urllib.error
@@ -46,6 +47,7 @@ def opencode(method, path, payload=None, timeout=120):
 
 
 def send_text(text, markup=None):
+    print("[bridge] send " + str(text)[:100], flush=True)
     payload = {"chat_id": ALLOWED, "text": text[:3900]}
     if markup:
         payload["reply_markup"] = markup
@@ -99,9 +101,11 @@ def create_session(path):
     payload = {"path": path}
     try:
         session = opencode("POST", "/session", payload)
-    except Exception:
+    except Exception as exc:
+        print("[bridge] session body fallback " + str(exc)[:100], flush=True)
         session = opencode("POST", "/session?path=" + urllib.parse.quote(path), {})
     state["session"] = session.get("id")
+    print("[bridge] session " + str(state["session"]) + " path " + path, flush=True)
     return session
 
 
@@ -130,6 +134,9 @@ def clone_github(url):
     branch = parts[3] if len(parts) >= 4 and parts[2] == "tree" else None
     target = os.path.join(PROJECTS_DIR, repo)
     os.makedirs(PROJECTS_DIR, exist_ok=True)
+    if os.path.exists(target):
+        print("[bridge] removing existing " + target, flush=True)
+        shutil.rmtree(target, ignore_errors=True)
     send_text("Clonage de " + owner + "/" + repo + ("@" + branch if branch else "") + " ...")
     command = ["git", "clone", "--depth", "1"]
     if branch:
@@ -196,6 +203,7 @@ def chat(prompt):
         ask_permission(session_id, parts)
         send_text(answer or "Action lancée, sans texte de retour.")
     except Exception as exc:
+        print("[bridge] opencode error " + str(exc)[:300], flush=True)
         send_text("Erreur OpenCode : " + str(exc))
 
 
