@@ -87,8 +87,10 @@ Le dépôt étant public, `env_techpriest` ne doit jamais être commité. Les te
 ```
 pip install -r ops/requirements.txt
 modal setup
-modal run --detach ops/techpriest_ops.py::run_session --repo-url <url-du-projet>
+python ops/launcher.py [url-du-projet]
 ```
+
+`ops/launcher.py` lit `env_techpriest` et lance la session avec `modal run --detach`. Sans argument, il ouvre `https://github.com/gyutedy/TECHPRIEST`. Pour relancer après l'expiration d'1 h ou un arrêt, retiens simplement cette commande depuis le PC.
 
 La sandbox construit l'image (binaire OpenCode, Node 22, `gh`, CLI `modal`), clone le dépôt, lance `opencode serve --port 4096` (mode V1 : le binaire installé n'expose pas le mode service V2), puis démarre `ops/telegram_bridge.py`. Ce pont maison affiche au `/start` un menu avec trois choix : **Rechercher un projet** (liste et filtre via `GET /project`), **Lien GitHub** (colle une URL, le dépôt est cloné puis ouvert) et **Projet courant**. Ensuite, chaque message est envoyé à l'agent `techpriest` via `POST /session/:id/message` et la réponse revient dans Telegram. Les demandes d'approbation sont présentées par boutons Approuver / Refuser. Aucun port entrant : polling Telegram sortant uniquement. La whitelist Telegram refuse tout utilisateur non autorisé.
 

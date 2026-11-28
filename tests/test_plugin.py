@@ -44,6 +44,7 @@ class Structure(unittest.TestCase):
             INSTALL_PS,
             INSTALL_SH,
             ROOT / "ops" / "telegram_bridge.py",
+            ROOT / "ops" / "launcher.py",
             TEMPLATE,
             ROOT / "RITES_PERTURABO.md",
             ROOT / "README.md",
