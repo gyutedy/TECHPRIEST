@@ -45,6 +45,7 @@ class Structure(unittest.TestCase):
             INSTALL_SH,
             ROOT / "ops" / "telegram_bridge.py",
             TEMPLATE,
+            ROOT / "RITES_PERTURABO.md",
             ROOT / "README.md",
             ROOT / "LICENSE",
         )
@@ -60,6 +61,11 @@ class Structure(unittest.TestCase):
         self.assertEqual(config["permission"]["bash"]["rm -rf *"], "deny")
         for resource in ("git push *", "gh workflow run *", "modal run *"):
             self.assertEqual(config["permission"]["bash"][resource], "ask")
+
+    def test_perturabo_rites_command(self):
+        content = text(ROOT / "RITES_PERTURABO.md")
+        self.assertIn('orchestrator.py --mode workflow --cmd "/start"', content)
+        self.assertIn("MONDES_FORGES/PARI/tests/test_write_env_pari.py", content)
 
     def test_rites_template_fields(self):
         content = text(TEMPLATE)
@@ -128,6 +134,7 @@ class RemoteOps(unittest.TestCase):
             '"--branch"',
             "shutil.copytree",
             "MODELE_RITES.md",
+            "RITES_PERTURABO.md",
             '"HTTP "',
             '"providerID"',
             '"x-opencode-directory"',

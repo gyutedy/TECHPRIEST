@@ -161,9 +161,11 @@ def clone_github(url):
         shutil.copytree(brain, destination, dirs_exist_ok=True)
         print("[bridge] greffon copie vers " + destination, flush=True)
     rites = os.path.join(target, "RITES.md")
-    template = os.path.join(REPO_DIR, "MODELE_RITES.md")
+    template_name = "RITES_PERTURABO.md" if repo == "PERTURABO" else "MODELE_RITES.md"
+    template = os.path.join(REPO_DIR, template_name)
     if not os.path.exists(rites) and os.path.isfile(template):
         shutil.copyfile(template, rites)
+        print("[bridge] rites ecrit depuis " + template_name, flush=True)
     select_project(target)
 
 
