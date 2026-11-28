@@ -41,8 +41,12 @@ def opencode(method, path, payload=None, timeout=120):
         data = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        body = response.read().decode("utf-8")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            body = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:400]
+        raise RuntimeError("HTTP " + str(exc.code) + ": " + detail) from exc
     return json.loads(body) if body else None
 
 
@@ -150,6 +154,15 @@ def clone_github(url):
     if result.returncode != 0:
         send_text("Échec du clone : " + result.stderr[-500:])
         return
+    brain = os.path.join(REPO_DIR, ".opencode")
+    destination = os.path.join(target, ".opencode")
+    if os.path.isdir(brain) and not os.path.exists(destination):
+        shutil.copytree(brain, destination, dirs_exist_ok=True)
+        print("[bridge] greffon copie vers " + destination, flush=True)
+    rites = os.path.join(target, "RITES.md")
+    template = os.path.join(REPO_DIR, "MODELE_RITES.md")
+    if not os.path.exists(rites) and os.path.isfile(template):
+        shutil.copyfile(template, rites)
     select_project(target)
 
 

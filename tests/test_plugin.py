@@ -126,6 +126,9 @@ class RemoteOps(unittest.TestCase):
             '"/session"',
             "urllib.parse.urlparse",
             '"--branch"',
+            "shutil.copytree",
+            "MODELE_RITES.md",
+            '"HTTP "',
         ):
             self.assertIn(needle, content)
 
