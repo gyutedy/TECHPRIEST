@@ -130,6 +130,8 @@ class RemoteOps(unittest.TestCase):
             "MODELE_RITES.md",
             '"HTTP "',
             '"providerID"',
+            '"x-opencode-directory"',
+            '"directory"',
         ):
             self.assertIn(needle, content)
 

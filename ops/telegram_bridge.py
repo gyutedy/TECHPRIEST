@@ -33,10 +33,10 @@ def telegram(method, params=None, payload=None, timeout=35):
         return json.load(response)
 
 
-def opencode(method, path, payload=None, timeout=120):
+def opencode(method, path, payload=None, timeout=120, extra_headers=None):
     url = API_URL + path
     data = None
-    headers = {}
+    headers = dict(extra_headers or {})
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json"
@@ -102,14 +102,15 @@ def show_projects(query=""):
 
 
 def create_session(path):
-    payload = {"path": path}
-    try:
-        session = opencode("POST", "/session", payload)
-    except Exception as exc:
-        print("[bridge] session body fallback " + str(exc)[:100], flush=True)
-        session = opencode("POST", "/session?path=" + urllib.parse.quote(path), {})
+    query = urllib.parse.urlencode({"directory": path})
+    session = opencode(
+        "POST",
+        "/session?" + query,
+        {},
+        extra_headers={"x-opencode-directory": path},
+    )
     state["session"] = session.get("id")
-    print("[bridge] session " + str(state["session"]) + " path " + path, flush=True)
+    print("[bridge] session " + str(state["session"]) + " directory " + path, flush=True)
     return session
 
 
