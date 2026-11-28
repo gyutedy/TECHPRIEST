@@ -87,10 +87,12 @@ Le dépôt étant public, `env_techpriest` ne doit jamais être commité. Les te
 ```
 pip install -r ops/requirements.txt
 modal setup
-modal run ops/techpriest_ops.py::run_session --repo-url <url-du-projet>
+modal run --detach ops/techpriest_ops.py::run_session --repo-url <url-du-projet>
 ```
 
 La sandbox construit l'image (binaire OpenCode, Node 22, `gh`, CLI `modal`), clone le dépôt, lance `opencode serve --port 4096` (mode V1 : le binaire installé n'expose pas le mode service V2), puis démarre le pont `@grinev/opencode-telegram-bot` avec `OPENCODE_SERVER_VERSION=v1`. Aucun port entrant : le bot parle au serveur local et à Telegram en polling sortant. La whitelist Telegram refuse tout utilisateur non autorisé.
+
+`--detach` est indispensable : sans lui, la mort du client local (PC éteint ou réseau coupé) arrête l'app Modal. Avec lui, la sandbox et le bot continuent dans le cloud. Vérifié : après extermination des processus locaux, l'app reste avec 1 conteneur actif et le bot continue de répondre.
 
 Durée : `timeout=3600` s (1 h), `scaledown_window=600` s (10 min d'inactivité ; `idle_timeout` a été remplacé par ce paramètre dans Modal 1.6). Coût déduit : environ 0,19 $/session en configuration minimale, 0,38 $ en configuration confort — dans les 30 $/mois du plan Modal Starter.
 
