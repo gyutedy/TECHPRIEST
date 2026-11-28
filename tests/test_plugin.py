@@ -129,6 +129,7 @@ class RemoteOps(unittest.TestCase):
             "shutil.copytree",
             "MODELE_RITES.md",
             '"HTTP "',
+            '"providerID"',
         ):
             self.assertIn(needle, content)
 

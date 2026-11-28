@@ -206,7 +206,7 @@ def chat(prompt):
             "/session/" + session_id + "/message",
             {
                 "agent": AGENT,
-                "model": MODEL,
+                "model": {"providerID": "opencode", "modelID": "hy4-flash-free"},
                 "parts": [{"type": "text", "text": prompt}],
             },
             timeout=300,
