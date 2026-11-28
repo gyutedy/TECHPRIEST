@@ -7,7 +7,7 @@ import modal
 
 app = modal.App("techpriest-watchdog")
 
-image = modal.Image.debian_slim(python_version="3.12").apt_install("git").pip_install("modal")
+image = modal.Image.debian_slim(python_version="3.12").apt_install("git").pip_install("modal", "fastapi[standard]")
 
 SECRET_KEYS = (
     "TELEGRAM_BOT_TOKEN",
