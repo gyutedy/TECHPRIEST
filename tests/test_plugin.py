@@ -43,6 +43,7 @@ class Structure(unittest.TestCase):
             DOCKERFILE,
             INSTALL_PS,
             INSTALL_SH,
+            ROOT / "ops" / "telegram_bridge.py",
             TEMPLATE,
             ROOT / "README.md",
             ROOT / "LICENSE",
@@ -108,11 +109,22 @@ class RemoteOps(unittest.TestCase):
         self.assertNotIn("modal.Secret.from_name", content)
         self.assertIn('os.environ["OPENCODE_SERVER_VERSION"] = "v1"', content)
         self.assertIn('"--port", "4096"', content)
-        self.assertIn("npx", content)
+        self.assertIn("telegram_bridge.py", content)
 
     def test_image_contains_toolchain(self):
         content = text(DOCKERFILE)
         for needle in ("ubuntu:24.04", "opencode.ai/install", "setup_22.x", " gh ", "modal", "WORKDIR /work"):
+            self.assertIn(needle, content)
+
+    def test_bridge_menu_and_github_option(self):
+        content = text(ROOT / "ops" / "telegram_bridge.py")
+        for needle in (
+            "Rechercher un projet",
+            "Lien GitHub",
+            "https://github.com/",
+            '"/project"',
+            '"/session"',
+        ):
             self.assertIn(needle, content)
 
     def test_installers(self):

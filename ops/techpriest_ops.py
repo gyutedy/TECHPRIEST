@@ -55,7 +55,7 @@ APP_NAME = "techpriest-ops"
 SESSION_SECONDS = 3600
 IDLE_SECONDS = 600
 STARTUP_GRACE_SECONDS = 180
-BRIDGE_PACKAGE = "@grinev/opencode-telegram-bot@latest"
+BRIDGE_SCRIPT = "ops/telegram_bridge.py"
 
 app = modal.App(APP_NAME)
 
@@ -144,7 +144,7 @@ def run_session(repo_url: str, worktree: str | None = None):
     server = subprocess.Popen(["opencode", "serve", "--port", "4096", "--hostname", "127.0.0.1"])
     try:
         _wait_for_port(4096, STARTUP_GRACE_SECONDS)
-        bot = subprocess.Popen(["npx", "-y", BRIDGE_PACKAGE])
+        bot = subprocess.Popen(["python3", os.path.join(work, BRIDGE_SCRIPT)])
         try:
             deadline = time.monotonic() + SESSION_SECONDS - 20
             while time.monotonic() < deadline:

@@ -1,0 +1,272 @@
+import json
+import os
+import re
+import subprocess
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+ALLOWED = os.environ.get("TELEGRAM_ALLOWED_USER_ID", "")
+API_URL = os.environ.get("OPENCODE_API_URL", "http://127.0.0.1:4096").rstrip("/")
+REPO_DIR = "/work/repo"
+PROJECTS_DIR = "/work/projects"
+MODEL = "opencode/hy4-flash-free"
+AGENT = "techpriest"
+
+state = {"mode": "menu", "session": None, "projects": [], "offset": 0, "busy": False}
+
+
+def telegram(method, params=None, payload=None, timeout=35):
+    url = "https://api.telegram.org/bot" + TOKEN + "/" + method
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    elif params:
+        url += "?" + urllib.parse.urlencode(params)
+    request = urllib.request.Request(url, data=data, headers=headers)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.load(response)
+
+
+def opencode(method, path, payload=None, timeout=120):
+    url = API_URL + path
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        body = response.read().decode("utf-8")
+    return json.loads(body) if body else None
+
+
+def send_text(text, markup=None):
+    payload = {"chat_id": ALLOWED, "text": text[:3900]}
+    if markup:
+        payload["reply_markup"] = markup
+    telegram("sendMessage", payload=payload)
+
+
+def menu_markup():
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "Rechercher un projet", "callback_data": "menu:search"},
+                {"text": "Lien GitHub", "callback_data": "menu:github"},
+            ],
+            [{"text": "Projet courant", "callback_data": "menu:current"}],
+        ]
+    }
+
+
+def show_menu():
+    state["mode"] = "menu"
+    send_text("Choisis : recherche de projet, lien GitHub, ou continue sur le projet courant.", menu_markup())
+
+
+def project_list(query=""):
+    try:
+        projects = opencode("GET", "/project") or []
+    except Exception as exc:
+        send_text("Impossible de lister les projets : " + str(exc))
+        return []
+    state["projects"] = projects
+    if query:
+        projects = [p for p in projects if query.lower() in json.dumps(p).lower()]
+    return projects
+
+
+def show_projects(query=""):
+    projects = project_list(query)
+    if not projects:
+        send_text("Aucun projet trouvé. Tu peux coller un lien GitHub avec le bouton dédié.")
+        return
+    rows = []
+    for project in projects[:10]:
+        worktree = project.get("worktree") or {}
+        path = worktree.get("path") or project.get("id") or ""
+        label = os.path.basename(str(path)) or str(project.get("id"))
+        rows.append([{"text": label[:60], "callback_data": "project:" + str(path)[:200]}])
+    send_text("Projets trouvés (" + str(len(projects)) + ") :", {"inline_keyboard": rows})
+
+
+def create_session(path):
+    payload = {"path": path}
+    try:
+        session = opencode("POST", "/session", payload)
+    except Exception:
+        session = opencode("POST", "/session?path=" + urllib.parse.quote(path), {})
+    state["session"] = session.get("id")
+    return session
+
+
+def select_project(path):
+    if not os.path.isdir(path):
+        send_text("Chemin introuvable : " + path)
+        return
+    create_session(path)
+    send_text("Projet actif : " + path + "\nEnvoie ton prompt.", {"remove_keyboard": True})
+
+
+def clone_github(url):
+    match = re.match(r"^https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", url.strip())
+    if not match:
+        send_text("URL GitHub invalide. Exemple : https://github.com/user/repo")
+        return
+    name = match.group(2)
+    target = os.path.join(PROJECTS_DIR, name)
+    os.makedirs(PROJECTS_DIR, exist_ok=True)
+    send_text("Clonage de " + url + " ...")
+    result = subprocess.run(
+        ["git", "clone", "--depth", "1", url.rstrip("/"), target],
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    if result.returncode != 0:
+        send_text("Échec du clone : " + result.stderr[-500:])
+        return
+    select_project(target)
+
+
+def extract_text(parts):
+    chunks = []
+    for part in parts or []:
+        if isinstance(part, dict):
+            if part.get("type") == "text" and part.get("text"):
+                chunks.append(str(part["text"]))
+            elif part.get("type") == "step-finish" and part.get("text"):
+                chunks.append(str(part["text"]))
+    return "\n".join(chunks).strip()
+
+
+def ask_permission(session_id, parts):
+    for part in parts or []:
+        if not isinstance(part, dict):
+            continue
+        permission_id = part.get("id") or part.get("permissionID")
+        if not permission_id or "permission" not in str(part.get("type", "")):
+            continue
+        markup = {
+            "inline_keyboard": [
+                [
+                    {"text": "Approuver", "callback_data": "perm:approve:" + str(permission_id)},
+                    {"text": "Refuser", "callback_data": "perm:deny:" + str(permission_id)},
+                ]
+            ]
+        }
+        send_text("Approbation demandée : " + str(part.get("name") or part.get("title") or "action sensible"), markup)
+
+
+def chat(prompt):
+    if not state["session"]:
+        create_session(REPO_DIR)
+    session_id = state["session"]
+    send_text("Le Tech-Prêtre travaille ...")
+    try:
+        result = opencode(
+            "POST",
+            "/session/" + session_id + "/message",
+            {
+                "agent": AGENT,
+                "model": MODEL,
+                "parts": [{"type": "text", "text": prompt}],
+            },
+            timeout=300,
+        )
+        parts = (result or {}).get("parts") or []
+        answer = extract_text(parts)
+        ask_permission(session_id, parts)
+        send_text(answer or "Action lancée, sans texte de retour.")
+    except Exception as exc:
+        send_text("Erreur OpenCode : " + str(exc))
+
+
+def handle_callback(data, callback_id):
+    telegram("answerCallbackQuery", payload={"callback_query_id": callback_id})
+    if data.startswith("menu:"):
+        choice = data.split(":", 1)[1]
+        if choice == "search":
+            state["mode"] = "search"
+            send_text("Tape un nom à rechercher, ou choisis dans la liste :")
+            show_projects()
+        elif choice == "github":
+            state["mode"] = "github"
+            send_text("Colle une URL GitHub (ex. https://github.com/user/repo).")
+        else:
+            if not state["session"]:
+                create_session(REPO_DIR)
+            send_text("Reprise sur le projet courant. Envoie ton prompt.")
+    elif data.startswith("project:"):
+        state["mode"] = "chat"
+        select_project(data.split(":", 1)[1])
+    elif data.startswith("perm:"):
+        _, response, permission_id = data.split(":", 2)
+        value = "approve" if response == "approve" else "reject"
+        try:
+            opencode(
+                "POST",
+                "/session/" + str(state["session"]) + "/permissions/" + permission_id,
+                {"response": value},
+            )
+            send_text("Approbation envoyée : " + value)
+        except Exception as exc:
+            send_text("Approbation impossible : " + str(exc))
+
+
+def handle_message(message):
+    text = message.get("text") or ""
+    mode = state["mode"]
+    if mode == "github":
+        state["mode"] = "chat"
+        clone_github(text)
+    elif mode == "search":
+        state["mode"] = "chat"
+        show_projects(text)
+    elif text in ("/start", "/help", "menu"):
+        show_menu()
+    elif not text.startswith("/"):
+        chat(text)
+    else:
+        send_text("Commande inconnue. Tape /start pour le menu.")
+
+
+def main():
+    telegram("getUpdates", params={"offset": -1, "limit": 1})
+    send_text("Tech-Prêtre en ligne. Tape /start pour choisir un projet ou donner un lien GitHub.")
+    while True:
+        try:
+            updates = telegram(
+                "getUpdates",
+                params={"offset": state["offset"], "timeout": 10},
+                timeout=20,
+            )
+            for update in updates.get("result", []):
+                state["offset"] = update["update_id"] + 1
+                callback = update.get("callback_query")
+                if callback:
+                    chat_id = str((callback.get("from") or {}).get("id"))
+                    if chat_id == ALLOWED:
+                        handle_callback(callback.get("data", ""), callback["id"])
+                    continue
+                message = update.get("message") or {}
+                chat_id = str((message.get("chat") or {}).get("id"))
+                if chat_id == ALLOWED:
+                    handle_message(message)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            time.sleep(3)
+        except Exception as exc:
+            try:
+                send_text("Erreur interne du pont : " + str(exc))
+            except Exception:
+                pass
+            time.sleep(3)
+
+
+if __name__ == "__main__":
+    main()
