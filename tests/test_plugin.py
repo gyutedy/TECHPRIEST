@@ -123,7 +123,7 @@ class RemoteOps(unittest.TestCase):
             "Lien GitHub",
             "https://github.com/",
             '"/project"',
-            '"/session"',
+            '"/session?"',
             "urllib.parse.urlparse",
             '"--branch"',
             "shutil.copytree",
