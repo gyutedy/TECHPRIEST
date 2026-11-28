@@ -6,11 +6,52 @@ import time
 
 import modal
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_KEYS = (
+    "TELEGRAM_BOT_TOKEN",
+    "TELEGRAM_ALLOWED_USER_ID",
+    "GITHUB_TOKEN",
+    "MODAL_TOKEN_ID",
+    "MODAL_TOKEN_SECRET",
+)
 
-from env_loader import load_env_file, local_secret_values, missing_keys
+
+def repo_root():
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def load_env_file(root=None):
+    base = root or repo_root()
+    loaded = []
+    for name in (".env", "env_techpriest"):
+        path = os.path.join(base, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                for line in handle:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    key, value = line.split("=", 1)
+                    key, value = key.strip(), value.strip()
+                    if key and value and not os.environ.get(key):
+                        os.environ[key] = value
+                        loaded.append(key)
+        except OSError:
+            continue
+    return loaded
+
+
+def missing_keys(keys=DEFAULT_KEYS):
+    return [key for key in keys if not os.environ.get(key)]
+
+
+def local_secret_values(keys=DEFAULT_KEYS):
+    return {key: os.environ[key] for key in keys if os.environ.get(key)}
+
 
 APP_NAME = "techpriest-ops"
+
 SESSION_SECONDS = 3600
 IDLE_SECONDS = 600
 STARTUP_GRACE_SECONDS = 180
@@ -29,17 +70,9 @@ else:
 
 OPS_DIR = os.path.dirname(os.path.abspath(__file__))
 
-image = (
-    modal.Image.from_dockerfile(
-        os.path.join(OPS_DIR, "image.Dockerfile"),
-        add_python="3.12",
-    )
-    .add_local_file(
-        os.path.join(OPS_DIR, "env_loader.py"),
-        "/opt/techpriest/env_loader.py",
-        copy=True,
-    )
-    .env({"PYTHONPATH": "/opt/techpriest"})
+image = modal.Image.from_dockerfile(
+    os.path.join(OPS_DIR, "image.Dockerfile"),
+    add_python="3.12",
 )
 
 projects_volume = modal.Volume.from_name("techpriest-projects", create_if_missing=True)
