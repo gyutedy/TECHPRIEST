@@ -108,6 +108,15 @@ wrangler deploy
 
 `deploy_watchdog.py` affiche l'URL du endpoint et génère `.watchdog_token` (gitignore) : sa valeur est à coller dans `WATCHDOG_TOKEN`. Le jeton Modal reste dans `env_techpriest`, jamais dans le dépôt. Le Worker redémarre la session en moins de 5 minutes après un arrêt.
 
+### Mise à jour depuis GitHub
+
+Le bot travaille sur un **instantané** cloné au démarrage de la session. Pour qu'il suive tes push :
+
+- **Automatique** : dans le dépôt, Settings → Webhooks → Add webhook. Payload URL `https://techpriest-watchdog.pari-listen.workers.dev/reload`, content type `application/json`, secret `WEBHOOK_SECRET` (dans `cloudflare/secrets.json`, gitignoré), événement *Just the push event*. Le Worker vérifie la signature HMAC puis force l'arrêt de la session ; le watchdog relance un clone propre en moins de 5 min. Cela coupe une tâche en cours.
+- **Manuel** : tape `/sync` dans Telegram. Le bot fait `git pull --ff-only` sur le greffon et le projet courant, recopie `.opencode`, et te demande de redémarrer la session pour recharger la config des agents.
+
+Sans ces mécanismes, les changements GitHub ne sont visibles qu'au prochain redémarrage de session (1 h max + 5 min de watchdog).
+
 La sandbox construit l'image (binaire OpenCode, Node 22, `gh`, CLI `modal`), clone le dépôt, lance `opencode serve --port 4096` (mode V1 : le binaire installé n'expose pas le mode service V2), puis démarre `ops/telegram_bridge.py`. Ce pont maison affiche au `/start` un menu avec trois choix : **Rechercher un projet** (liste et filtre via `GET /project`), **Lien GitHub** (colle une URL, le dépôt est cloné puis ouvert) et **Projet courant**. Ensuite, chaque message est envoyé à l'agent `techpriest` via `POST /session/:id/message` et la réponse revient dans Telegram. Les demandes d'approbation sont présentées par boutons Approuver / Refuser. Aucun port entrant : polling Telegram sortant uniquement. La whitelist Telegram refuse tout utilisateur non autorisé.
 
 `--detach` est indispensable : sans lui, la mort du client local (PC éteint ou réseau coupé) arrête l'app Modal. Avec lui, la sandbox et le bot continuent dans le cloud. Vérifié : après extermination des processus locaux, l'app reste avec 1 conteneur actif et le bot continue de répondre.

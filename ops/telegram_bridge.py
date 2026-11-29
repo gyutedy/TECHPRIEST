@@ -24,6 +24,7 @@ state = {
     "offset": 0,
     "busy": False,
     "last_answer": "",
+    "project": REPO_DIR,
 }
 
 
@@ -118,6 +119,7 @@ def create_session(path):
         extra_headers={"x-opencode-directory": path},
     )
     state["session"] = session.get("id")
+    state["project"] = path
     print("[bridge] session " + str(state["session"]) + " directory " + path, flush=True)
     return session
 
@@ -256,6 +258,35 @@ def clone_worker(url):
         state["busy"] = False
 
 
+def sync_project():
+    project = state.get("project") or REPO_DIR
+    lines = []
+    for path, label in ((REPO_DIR, "greffon"), (project, "projet")):
+        try:
+            result = subprocess.run(
+                ["git", "-C", path, "pull", "--ff-only"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            lines.append(label + " : " + (result.stdout + result.stderr)[-250:])
+        except Exception as exc:
+            lines.append(label + " : " + str(exc)[:200])
+    source = os.path.join(REPO_DIR, ".opencode")
+    destination = os.path.join(project, ".opencode")
+    if os.path.isdir(source) and os.path.isdir(destination):
+        shutil.copytree(source, destination, dirs_exist_ok=True)
+        lines.append("greffon recopie dans le projet")
+    send_text("\n".join(lines)[:1500] + "\nRedemarre la session pour recharger la config des agents.")
+
+
+def sync_worker():
+    try:
+        sync_project()
+    finally:
+        state["busy"] = False
+
+
 def handle_callback(data, callback_id):
     print("[bridge] callback " + data[:80], flush=True)
     telegram("answerCallbackQuery", payload={"callback_query_id": callback_id})
@@ -295,6 +326,13 @@ def handle_message(message):
     lowered = text.strip().lower()
     if lowered in ("/status", "status", "tu en es où", "tu en es ou", "où en es tu", "ou en es tu", "ça avance", "ca avance"):
         status()
+        return
+    if lowered in ("/sync", "sync"):
+        if state["busy"]:
+            send_text("Une tâche est déjà en cours. Tape /sync quand elle sera finie.")
+            return
+        state["busy"] = True
+        threading.Thread(target=sync_worker, daemon=True).start()
         return
     link = re.search(r"https://github\.com/[^\s]+", text)
     if link:

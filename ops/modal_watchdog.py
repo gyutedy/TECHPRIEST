@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 import modal
 
@@ -26,7 +27,7 @@ else:
 
 @app.function(image=image, secrets=[runtime_secret], timeout=300)
 @modal.fastapi_endpoint(method="GET")
-def watchdog(token: str = ""):
+def watchdog(token: str = "", force: str = ""):
     if not token or token != os.environ.get("WATCHDOG_TOKEN", ""):
         return {"status": "unauthorized"}
 
@@ -50,6 +51,18 @@ def watchdog(token: str = ""):
         and str(item.get("tasks", "0")) != "0"
         and str(item.get("state", "")).startswith("ephemeral")
     ]
+    if active and force.lower() in ("1", "true", "yes"):
+        for item in active:
+            subprocess.run(
+                [sys.executable, "-m", "modal", "app", "stop", "-y", item["app_id"]],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        time.sleep(8)
+        active = []
+
     if active:
         return {"status": "running", "app_id": active[0].get("app_id")}
 

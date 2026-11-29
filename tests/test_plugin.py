@@ -158,9 +158,16 @@ class RemoteOps(unittest.TestCase):
         self.assertIn("async scheduled", worker)
         self.assertIn("WATCHDOG_TOKEN", worker)
         self.assertIn('crons = ["*/5 * * * *"]', config)
+        self.assertIn('"/reload"', worker)
+        self.assertIn("X-Hub-Signature-256", worker)
         self.assertIn("modal.fastapi_endpoint", watchdog)
         self.assertIn('"modal", "app", "list", "--json"', watchdog)
-        self.assertIn('"--detach"', watchdog)
+        bridge = text(ROOT / "ops" / "telegram_bridge.py")
+        for needle in ('"--detach"', "force.lower()"):
+            self.assertIn(needle, watchdog)
+        for needle in ('"/sync"', '"--ff-only"'):
+            self.assertIn(needle, bridge)
+
 
     def test_installers(self):
         self.assertIn("RITES.md", text(INSTALL_PS))
