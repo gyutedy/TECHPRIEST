@@ -9,6 +9,7 @@ node_modules/
 env_techpriest
 .watchdog_token
 .dev.vars
+cloudflare/secrets.json
 *.log
 logs/
 .DS_Store
