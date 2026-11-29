@@ -18,6 +18,9 @@ export default {
       if (!valid) {
         return new Response("unauthorized", { status: 401 });
       }
+      if (request.headers.get("X-GitHub-Event") !== "push") {
+        return new Response("ignored", { status: 200 });
+      }
       return check(env, true);
     }
     return check(env, false);
