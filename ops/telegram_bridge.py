@@ -429,6 +429,13 @@ def handle_message(message):
 
 def main():
     telegram("getUpdates", params={"offset": -1, "limit": 1})
+    print(
+        "[bridge] memoire session="
+        + str(bool(recall_session(REPO_DIR)))
+        + " transcript="
+        + str(len(load_json(TRANSCRIPT_FILE, []))),
+        flush=True,
+    )
     send_text("Tech-Prêtre en ligne. Tape /start pour choisir un projet ou donner un lien GitHub.")
     while True:
         try:
