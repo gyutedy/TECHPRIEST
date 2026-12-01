@@ -21,7 +21,8 @@ export default {
       if (request.headers.get("X-GitHub-Event") !== "push") {
         return new Response("ignored", { status: 200 });
       }
-      return check(env, true);
+      ctx.waitUntil(check(env, true));
+      return new Response("accepted", { status: 202 });
     }
     return check(env, false);
   },

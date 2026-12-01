@@ -162,6 +162,7 @@ class RemoteOps(unittest.TestCase):
         self.assertIn('"/reload"', worker)
         self.assertIn("X-Hub-Signature-256", worker)
         self.assertIn("X-GitHub-Event", worker)
+        self.assertIn("ctx.waitUntil(check(env, true))", worker)
         self.assertIn("modal.fastapi_endpoint", watchdog)
         self.assertIn('"modal", "app", "list", "--json"', watchdog)
         bridge = text(ROOT / "ops" / "telegram_bridge.py")
