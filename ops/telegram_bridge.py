@@ -165,29 +165,21 @@ def transcript_context(project):
 
 
 def create_session(path):
-    remembered = recall_session(path)
-    if remembered:
-        try:
-            session = opencode("GET", "/session/" + remembered, timeout=30)
-            state["pending_context"] = transcript_context(path)
-            print("[bridge] session reprise " + remembered, flush=True)
-        except Exception:
-            session = None
-    else:
-        session = None
-    if not session:
-        query = urllib.parse.urlencode({"directory": path})
-        session = opencode(
-            "POST",
-            "/session?" + query,
-            {},
-            extra_headers={"x-opencode-directory": path},
-        )
-        state["pending_context"] = ""
-        print("[bridge] session nouvelle " + str(session.get("id")), flush=True)
+    query = urllib.parse.urlencode({"directory": path})
+    session = opencode(
+        "POST",
+        "/session?" + query,
+        {},
+        extra_headers={"x-opencode-directory": path},
+    )
+    state["pending_context"] = transcript_context(path)
     state["session"] = session.get("id")
     state["project"] = path
     remember_session(path, state["session"])
+    print(
+        "[bridge] session nouvelle " + str(state["session"]) + " contexte=" + str(bool(state["pending_context"])),
+        flush=True,
+    )
     return session
 
 
