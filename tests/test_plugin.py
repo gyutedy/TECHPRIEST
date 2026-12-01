@@ -146,7 +146,8 @@ class RemoteOps(unittest.TestCase):
             '"x-opencode-directory"',
             '"directory"',
             "threading.Thread",
-            "timeout=1800",
+            "timeout=600",
+            '"/abort"',
             '"/status"',
             "clone_worker",
         ):

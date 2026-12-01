@@ -300,7 +300,7 @@ def chat_worker(prompt):
                 "model": {"providerID": "opencode", "modelID": "hy4-flash-free"},
                 "parts": [{"type": "text", "text": full_prompt}],
             },
-            timeout=1800,
+            timeout=600,
         )
         parts = (result or {}).get("parts") or []
         answer = extract_text(parts)
@@ -329,6 +329,18 @@ def status():
     if state["last_answer"]:
         message += "\nDernière réponse : " + state["last_answer"][:400]
     send_text(message)
+
+
+def abort():
+    if not state["session"]:
+        send_text("Aucune session à interrompre.")
+        return
+    try:
+        opencode("POST", "/session/" + state["session"] + "/abort", {}, timeout=60)
+        send_text("Tâche interrompue.")
+    except Exception as exc:
+        send_text("Interruption impossible : " + str(exc)[:300])
+    state["busy"] = False
 
 
 def clone_worker(url):
@@ -411,6 +423,9 @@ def handle_message(message):
     lowered = text.strip().lower()
     if lowered in ("/status", "status", "tu en es où", "tu en es ou", "où en es tu", "ou en es tu", "ça avance", "ca avance"):
         status()
+        return
+    if lowered in ("/abort", "abort"):
+        abort()
         return
     if lowered in ("/sync", "sync"):
         if state["busy"]:
