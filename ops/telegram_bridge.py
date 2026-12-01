@@ -25,7 +25,12 @@ state = {
     "busy": False,
     "last_answer": "",
     "project": REPO_DIR,
+    "pending_context": "",
 }
+
+MEMORY_DIR = "/projects/techpriest"
+SESSION_FILE = os.path.join(MEMORY_DIR, "session.json")
+TRANSCRIPT_FILE = os.path.join(MEMORY_DIR, "transcript.json")
 
 
 def telegram(method, params=None, payload=None, timeout=35):
@@ -110,17 +115,74 @@ def show_projects(query=""):
     send_text("Projets trouvés (" + str(len(projects)) + ") :", {"inline_keyboard": rows})
 
 
+def load_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False)
+
+
+def remember_session(project, session_id):
+    data = load_json(SESSION_FILE, {"sessions": {}})
+    data.setdefault("sessions", {})[project] = session_id
+    save_json(SESSION_FILE, data)
+
+
+def recall_session(project):
+    data = load_json(SESSION_FILE, {"sessions": {}}) or {}
+    return (data.get("sessions") or {}).get(project)
+
+
+def append_transcript(project, role, text):
+    entries = load_json(TRANSCRIPT_FILE, [])
+    if not isinstance(entries, list):
+        entries = []
+    entries.append({"project": project, "role": role, "text": str(text)[:2000], "time": time.time()})
+    save_json(TRANSCRIPT_FILE, entries[-200:])
+
+
+def transcript_context(project):
+    entries = load_json(TRANSCRIPT_FILE, [])
+    if not isinstance(entries, list):
+        return ""
+    tail = [item for item in entries if item.get("project") == project][-20:]
+    if not tail:
+        return ""
+    lines = [str(item.get("role")) + ": " + str(item.get("text")) for item in tail]
+    return "Reprise apres redemarrage, voici les derniers echanges :\n" + "\n".join(lines)
+
+
 def create_session(path):
-    query = urllib.parse.urlencode({"directory": path})
-    session = opencode(
-        "POST",
-        "/session?" + query,
-        {},
-        extra_headers={"x-opencode-directory": path},
-    )
+    remembered = recall_session(path)
+    if remembered:
+        try:
+            session = opencode("GET", "/session/" + remembered, timeout=30)
+            state["pending_context"] = transcript_context(path)
+            print("[bridge] session reprise " + remembered, flush=True)
+        except Exception:
+            session = None
+    else:
+        session = None
+    if not session:
+        query = urllib.parse.urlencode({"directory": path})
+        session = opencode(
+            "POST",
+            "/session?" + query,
+            {},
+            extra_headers={"x-opencode-directory": path},
+        )
+        state["pending_context"] = ""
+        print("[bridge] session nouvelle " + str(session.get("id")), flush=True)
     state["session"] = session.get("id")
     state["project"] = path
-    print("[bridge] session " + str(state["session"]) + " directory " + path, flush=True)
+    remember_session(path, state["session"])
     return session
 
 
@@ -213,13 +275,18 @@ def chat_worker(prompt):
         if not state["session"]:
             create_session(REPO_DIR)
         session_id = state["session"]
+        full_prompt = prompt
+        if state["pending_context"]:
+            full_prompt = state["pending_context"] + "\n\n" + prompt
+            state["pending_context"] = ""
+        append_transcript(state["project"], "user", prompt)
         result = opencode(
             "POST",
             "/session/" + session_id + "/message",
             {
                 "agent": AGENT,
                 "model": {"providerID": "opencode", "modelID": "hy4-flash-free"},
-                "parts": [{"type": "text", "text": prompt}],
+                "parts": [{"type": "text", "text": full_prompt}],
             },
             timeout=1800,
         )
@@ -227,6 +294,7 @@ def chat_worker(prompt):
         answer = extract_text(parts)
         ask_permission(session_id, parts)
         state["last_answer"] = answer or "Action lancée, sans texte de retour."
+        append_transcript(state["project"], "agent", state["last_answer"])
         send_text(state["last_answer"])
     except Exception as exc:
         print("[bridge] opencode error " + str(exc)[:300], flush=True)

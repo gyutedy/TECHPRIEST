@@ -119,6 +119,7 @@ class RemoteOps(unittest.TestCase):
         self.assertIn("load_env_file()", content)
         self.assertNotIn("modal.Secret.from_name", content)
         self.assertIn('os.environ["OPENCODE_SERVER_VERSION"] = "v1"', content)
+        self.assertIn('"XDG_DATA_HOME"', content)
         self.assertIn('"--port", "4096"', content)
         self.assertIn("telegram_bridge.py", content)
 
@@ -166,7 +167,7 @@ class RemoteOps(unittest.TestCase):
         bridge = text(ROOT / "ops" / "telegram_bridge.py")
         for needle in ('"--detach"', "force.lower()"):
             self.assertIn(needle, watchdog)
-        for needle in ('"/sync"', '"--ff-only"'):
+        for needle in ('"/sync"', '"--ff-only"', "remember_session", "transcript_context", "TRANSCRIPT_FILE"):
             self.assertIn(needle, bridge)
 
 

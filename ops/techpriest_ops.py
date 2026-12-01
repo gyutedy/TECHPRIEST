@@ -135,6 +135,11 @@ def run_session(repo_url: str, worktree: str | None = None):
         work = linked
     os.chdir(work)
 
+    os.environ.setdefault("XDG_DATA_HOME", "/projects/opencode-data")
+    os.makedirs("/projects/opencode-data", exist_ok=True)
+    os.environ.setdefault("XDG_CONFIG_HOME", "/projects/opencode-config")
+    os.makedirs("/projects/opencode-config", exist_ok=True)
+
     os.environ["OPENCODE_SERVER_VERSION"] = "v1"
     os.environ["OPENCODE_API_URL"] = "http://127.0.0.1:4096"
     os.environ.setdefault("OPENCODE_MODEL_PROVIDER", "opencode")
