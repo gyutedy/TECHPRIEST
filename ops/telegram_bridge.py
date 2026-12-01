@@ -31,6 +31,11 @@ state = {
 MEMORY_DIR = "/projects/techpriest"
 SESSION_FILE = os.path.join(MEMORY_DIR, "session.json")
 TRANSCRIPT_FILE = os.path.join(MEMORY_DIR, "transcript.json")
+RITES_DIR = os.path.join(MEMORY_DIR, "rites")
+
+
+def rites_path(repo):
+    return os.path.join(RITES_DIR, re.sub(r"[^A-Za-z0-9_.-]", "_", repo) + ".md")
 
 
 def telegram(method, params=None, payload=None, timeout=35):
@@ -233,11 +238,18 @@ def clone_github(url):
         shutil.copytree(brain, destination, dirs_exist_ok=True)
         print("[bridge] greffon copie vers " + destination, flush=True)
     rites = os.path.join(target, "RITES.md")
-    template_name = "RITES_PERTURABO.md" if repo == "PERTURABO" else "MODELE_RITES.md"
-    template = os.path.join(REPO_DIR, template_name)
-    if not os.path.exists(rites) and os.path.isfile(template):
-        shutil.copyfile(template, rites)
-        print("[bridge] rites ecrit depuis " + template_name, flush=True)
+    persisted = rites_path(repo)
+    os.makedirs(RITES_DIR, exist_ok=True)
+    if os.path.isfile(persisted):
+        shutil.copyfile(persisted, rites)
+        print("[bridge] rites restaure depuis le volume", flush=True)
+    else:
+        template_name = "RITES_PERTURABO.md" if repo == "PERTURABO" else "MODELE_RITES.md"
+        template = os.path.join(REPO_DIR, template_name)
+        if os.path.isfile(template):
+            shutil.copyfile(template, rites)
+            shutil.copyfile(rites, persisted)
+            print("[bridge] rites cree depuis " + template_name, flush=True)
     select_project(target)
 
 
@@ -345,6 +357,11 @@ def sync_project():
     if os.path.isdir(source) and os.path.isdir(destination):
         shutil.copytree(source, destination, dirs_exist_ok=True)
         lines.append("greffon recopie dans le projet")
+    rites = os.path.join(project, "RITES.md")
+    if os.path.isfile(rites):
+        os.makedirs(RITES_DIR, exist_ok=True)
+        shutil.copyfile(rites, rites_path(os.path.basename(project)))
+        lines.append("rites sauvegarde sur le volume")
     send_text("\n".join(lines)[:1500] + "\nRedemarre la session pour recharger la config des agents.")
 
 

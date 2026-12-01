@@ -168,7 +168,16 @@ class RemoteOps(unittest.TestCase):
         bridge = text(ROOT / "ops" / "telegram_bridge.py")
         for needle in ('"--detach"', "force.lower()", "watchdog-lock", "recently_started"):
             self.assertIn(needle, watchdog)
-        for needle in ('"/sync"', '"--ff-only"', "remember_session", "transcript_context", "TRANSCRIPT_FILE"):
+        for needle in (
+            '"/sync"',
+            '"--ff-only"',
+            "remember_session",
+            "transcript_context",
+            "TRANSCRIPT_FILE",
+            "RITES_DIR",
+            "rites_path",
+            "rites restaure",
+        ):
             self.assertIn(needle, bridge)
 
 

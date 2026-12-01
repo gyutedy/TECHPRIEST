@@ -117,6 +117,10 @@ Le bot travaille sur un **instantané** cloné au démarrage de la session. Pour
 
 Sans ces mécanismes, les changements GitHub ne sont visibles qu'au prochain redémarrage de session (1 h max + 5 min de watchdog).
 
+### Où vivent les RITES
+
+Chaque projet a son `RITES.md` dans son clone (`/work/projects/<repo>/RITES.md`). Pour qu'il survive aux redémarrages, le pont le copie aussi sur le Volume Modal dans `/projects/techpriest/rites/<repo>.md` : au prochain clone du même dépôt, ce fichier est restauré automatiquement. `MODELE_RITES.md` sert de modèle générique, `RITES_PERTURABO.md` de contrat rempli pour PERTURABO. La commande `/sync` sauvegarde aussi le `RITES.md` courant sur le Volume.
+
 La sandbox construit l'image (binaire OpenCode, Node 22, `gh`, CLI `modal`), clone le dépôt, lance `opencode serve --port 4096` (mode V1 : le binaire installé n'expose pas le mode service V2), puis démarre `ops/telegram_bridge.py`. Ce pont maison affiche au `/start` un menu avec trois choix : **Rechercher un projet** (liste et filtre via `GET /project`), **Lien GitHub** (colle une URL, le dépôt est cloné puis ouvert) et **Projet courant**. Ensuite, chaque message est envoyé à l'agent `techpriest` via `POST /session/:id/message` et la réponse revient dans Telegram. Les demandes d'approbation sont présentées par boutons Approuver / Refuser. Aucun port entrant : polling Telegram sortant uniquement. La whitelist Telegram refuse tout utilisateur non autorisé.
 
 `--detach` est indispensable : sans lui, la mort du client local (PC éteint ou réseau coupé) arrête l'app Modal. Avec lui, la sandbox et le bot continuent dans le cloud. Vérifié : après extermination des processus locaux, l'app reste avec 1 conteneur actif et le bot continue de répondre.
