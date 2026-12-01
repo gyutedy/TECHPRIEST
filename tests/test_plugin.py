@@ -166,7 +166,7 @@ class RemoteOps(unittest.TestCase):
         self.assertIn("modal.fastapi_endpoint", watchdog)
         self.assertIn('"modal", "app", "list", "--json"', watchdog)
         bridge = text(ROOT / "ops" / "telegram_bridge.py")
-        for needle in ('"--detach"', "force.lower()"):
+        for needle in ('"--detach"', "force.lower()", "watchdog-lock", "recently_started"):
             self.assertIn(needle, watchdog)
         for needle in ('"/sync"', '"--ff-only"', "remember_session", "transcript_context", "TRANSCRIPT_FILE"):
             self.assertIn(needle, bridge)

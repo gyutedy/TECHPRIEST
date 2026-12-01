@@ -8,6 +8,8 @@ import modal
 
 app = modal.App("techpriest-watchdog")
 
+lock = modal.Dict.from_name("techpriest-watchdog-lock", create_if_missing=True)
+
 image = modal.Image.debian_slim(python_version="3.12").apt_install("git").pip_install("modal", "fastapi[standard]")
 
 SECRET_KEYS = (
@@ -65,6 +67,13 @@ def watchdog(token: str = "", force: str = ""):
 
     if active:
         return {"status": "running", "app_id": active[0].get("app_id")}
+
+    if not force:
+        now = time.time()
+        last = float(lock.get("last_start", 0) or 0)
+        if now - last < 240:
+            return {"status": "recently_started"}
+        lock.put("last_start", now)
 
     repo = "/tmp/techpriest"
     subprocess.run(["rm", "-rf", repo], check=False)
