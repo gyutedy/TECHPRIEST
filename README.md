@@ -155,6 +155,12 @@ Résultat réel de la dernière exécution locale : `Ran 15 tests ... OK`.
 - Le cold-start Modal cible moins de 3 minutes ; ce seuil reste à mesurer en conditions réelles.
 - GitHub Actions (déclencheurs PR/dispatch) reste optionnel et hors de ce greffon.
 
+## Statut au 2026-12-02 (développement en pause)
+
+Code et infrastructure livrés et poussés : commit `8837063`, tests 18/18 OK. Secrets locaux gitignorés, `RITES.md` de PARI commité dans PERTURABO (`bcabd41`), watchdog Modal + Worker Cloudflare (cron `*/5 * * * *`) + webhook GitHub push opérationnels, mémoire sur Volume Modal (session, transcript, RITES par projet).
+
+Point d'arrêt : le pont répond, mais le modèle gratuit `opencode/hy4-flash-free` provoque parfois des `timed out` après 10 min sur des questions simples. Prochain geste : basculer sur `deepseek-v4.1-flash-free` ou réduire le transcript injecté de 20 à 5 échanges. Le projet n'est donc **pas clos** ; le détail est dans `MONDES_FORGES/PARI/CONTINUATION.md` de PERTURABO.
+
 ## Licence
 
 MIT — voir `LICENSE`.
